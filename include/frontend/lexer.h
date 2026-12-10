@@ -28,6 +28,9 @@ typedef enum {
     TK_STAR,         /* "*"          */
     TK_SLASH,        /* "/"          */
     TK_PERCENT,      /* "%"          */
+
+    /* Count */
+    TK_MAX,
 } TokenKind;
 
 /**

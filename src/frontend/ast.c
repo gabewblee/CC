@@ -5,9 +5,9 @@
  * Helpers
  **************************************************/
 
-static Node *ast_node(Arena *arena, NodeKind kind) {
-    Node *node = (Node *)arena_alloc(arena, sizeof(Node));
-    node->kind = kind;
+static Node *ast_build_node(Arena *arena, NodeKind kind) {
+    Node *node = arena_alloc(arena, sizeof(Node));
+    *node      = (Node){.kind = kind};
     return node;
 }
 
@@ -15,8 +15,11 @@ static Node *ast_node(Arena *arena, NodeKind kind) {
  * Declarations
  **************************************************/
 
-Node *ast_function(Arena *arena, Token name, Node *body) {
-    Node *node          = ast_node(arena, ND_FUNCTION);
+Node *ast_build_function_node(Arena *arena, Token name, Node *body) {
+    assert(arena);
+    assert(name.kind == TK_ID);
+    assert(body);
+    Node *node          = ast_build_node(arena, ND_FUNCTION);
     node->function.name = name;
     node->function.body = body;
     return node;
@@ -26,15 +29,20 @@ Node *ast_function(Arena *arena, Token name, Node *body) {
  * Expressions
  **************************************************/
 
-Node *ast_integer(Arena *arena, long value) {
-    Node *node          = ast_node(arena, ND_INTEGER);
+Node *ast_build_integer_node(Arena *arena, long value) {
+    assert(arena);
+    Node *node          = ast_build_node(arena, ND_INTEGER);
     node->kind          = ND_INTEGER;
     node->integer.value = value;
     return node;
 }
 
-Node *ast_binary(Arena *arena, TokenKind operator, Node *left, Node *right) {
-    Node *node            = ast_node(arena, ND_BINARY);
+Node *ast_build_binary_node(Arena *arena, TokenKind operator, Node *left, Node *right) {
+    assert(arena);
+    assert(operator < TK_MAX);
+    assert(left);
+    assert(right);
+    Node *node            = ast_build_node(arena, ND_BINARY);
     node->binary.operator = operator;
     node->binary.left     = left;
     node->binary.right    = right;
@@ -45,8 +53,24 @@ Node *ast_binary(Arena *arena, TokenKind operator, Node *left, Node *right) {
  * Statements
  **************************************************/
 
-Node *ast_return(Arena *arena, Node *value) {
-    Node *node           = ast_node(arena, ND_RETURN);
+void ast_append(Node *block, Node *statement) {
+    assert(block);
+    assert(statement);
+    statement->next = NULL;
+    if (block->block.last) block->block.last->next = statement;
+    else block->block.first = statement;
+    block->block.last = statement;
+}
+
+Node *ast_build_block_node(Arena *arena) {
+    assert(arena);
+    return ast_build_node(arena, ND_BLOCK);
+}
+
+Node *ast_build_return_node(Arena *arena, Node *value) {
+    assert(arena);
+    assert(value);
+    Node *node      = ast_build_node(arena, ND_RETURN);
     node->ret.value = value;
     return node;
 }

@@ -18,7 +18,7 @@ void *arena_alloc(Arena *arena, size_t size) {
     assert(size > 0);
     size_t alignment = _Alignof(max_align_t);
     if (size > SIZE_MAX - alignment + 1) {
-        errorf("error: arena_alloc(): size is too large");
+        errorf("error: arena_alloc(): %zu is too large", size);
         return NULL;
     }
 
