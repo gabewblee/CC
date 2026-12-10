@@ -5,9 +5,9 @@
  * Helpers
  **************************************************/
 
-static ASTNode *ast_build_node(Arena *arena, ASTNodeKind kind) {
-    ASTNode *node = (ASTNode *)arena_alloc(arena, sizeof(ASTNode));
-    node->kind    = kind;
+static Node *ast_node(Arena *arena, NodeKind kind) {
+    Node *node = (Node *)arena_alloc(arena, sizeof(Node));
+    node->kind = kind;
     return node;
 }
 
@@ -15,8 +15,8 @@ static ASTNode *ast_build_node(Arena *arena, ASTNodeKind kind) {
  * Declarations
  **************************************************/
 
-ASTNode *ast_build_function_declaration_node(Arena *arena, Token name, ASTNode *body) {
-    ASTNode *node       = ast_build_node(arena, AST_NODE_FUNCTION);
+Node *ast_function(Arena *arena, Token name, Node *body) {
+    Node *node          = ast_node(arena, ND_FUNCTION);
     node->function.name = name;
     node->function.body = body;
     return node;
@@ -26,10 +26,18 @@ ASTNode *ast_build_function_declaration_node(Arena *arena, Token name, ASTNode *
  * Expressions
  **************************************************/
 
-ASTNode *ast_build_integer_expression_node(Arena *arena, long value) {
-    ASTNode *node       = ast_build_node(arena, AST_NODE_INTEGER);
-    node->kind          = AST_NODE_INTEGER;
+Node *ast_integer(Arena *arena, long value) {
+    Node *node          = ast_node(arena, ND_INTEGER);
+    node->kind          = ND_INTEGER;
     node->integer.value = value;
+    return node;
+}
+
+Node *ast_binary(Arena *arena, TokenKind operator, Node *left, Node *right) {
+    Node *node            = ast_node(arena, ND_BINARY);
+    node->binary.operator = operator;
+    node->binary.left     = left;
+    node->binary.right    = right;
     return node;
 }
 
@@ -37,8 +45,8 @@ ASTNode *ast_build_integer_expression_node(Arena *arena, long value) {
  * Statements
  **************************************************/
 
-ASTNode *ast_build_return_statement_node(Arena *arena, ASTNode *expression) {
-    ASTNode *node        = ast_build_node(arena, AST_NODE_RETURN);
-    node->ret.expression = expression;
+Node *ast_return(Arena *arena, Node *value) {
+    Node *node           = ast_node(arena, ND_RETURN);
+    node->ret.value = value;
     return node;
 }

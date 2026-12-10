@@ -3,15 +3,13 @@
 #include <stdbool.h>
 #include <string.h>
 
-typedef struct {
+struct {
     TokenKind   kind;
     const char *lexeme;
-} Keywords;
-
-static const Keywords keywords[] = {
-    {TOKEN_KEYWORD_INT,    "int"   },
-    {TOKEN_KEYWORD_RETURN, "return"},
-    {TOKEN_KEYWORD_VOID,   "void"  },
+} keywords[] = {
+    {TK_KW_INT,    "int"   },
+    {TK_KW_RETURN, "return"},
+    {TK_KW_VOID,   "void"  },
 };
 
 static inline Token tokenize(TokenKind kind, size_t line, size_t column, const char *lexeme, size_t length) {
@@ -50,14 +48,14 @@ static inline void handle_blank(Lexer *lexer) {
 }
 
 static inline Token handle_digits(Lexer *lexer) {
-    Token token = tokenize(TOKEN_LITERAL_INTEGER, lexer->line, lexer->column, lexer->offset, 0);
+    Token token = tokenize(TK_LIT_INTEGER, lexer->line, lexer->column, lexer->offset, 0);
     while (isdigit((unsigned char)*lexer->offset)) advance(lexer);
     token.length = lexer->offset - token.lexeme;
     return token;
 }
 
-static inline Token handle_identifier(Lexer *lexer) {
-    Token token = tokenize(TOKEN_IDENTIFIER, lexer->line, lexer->column, lexer->offset, 0);
+static inline Token handle_id(Lexer *lexer) {
+    Token token = tokenize(TK_ID, lexer->line, lexer->column, lexer->offset, 0);
     while (isalnum((unsigned char)*lexer->offset) || *lexer->offset == '_') advance(lexer);
     token.length = lexer->offset - token.lexeme;
 
@@ -75,22 +73,23 @@ static inline Token handle_identifier(Lexer *lexer) {
 Token lexer_next(Lexer *lexer) {
     handle_blank(lexer);
     const char c = *lexer->offset;
-    if (c == '\0')                             return tokenize(TOKEN_EOF, lexer->line, lexer->column, lexer->offset, 1);
+    if (c == '\0')                             return tokenize(TK_EOF, lexer->line, lexer->column, lexer->offset, 1);
     if (isdigit((unsigned char)c))             return handle_digits(lexer);
-    if (isalpha((unsigned char)c) || c == '_') return handle_identifier(lexer);
+    if (isalpha((unsigned char)c) || c == '_') return handle_id(lexer);
 
     TokenKind kind;
     switch (c) {
-        case '{': kind = TOKEN_LEFT_BRACE;        break;
-        case '}': kind = TOKEN_RIGHT_BRACE;       break;
-        case '(': kind = TOKEN_LEFT_PARENTHESIS;  break;
-        case ')': kind = TOKEN_RIGHT_PARENTHESIS; break;
-        case ';': kind = TOKEN_SEMICOLON;         break;
-        case '+': kind = TOKEN_PLUS;              break;
-        case '-': kind = TOKEN_MINUS;             break;
-        case '*': kind = TOKEN_STAR;              break;
-        case '/': kind = TOKEN_SLASH;             break;
-        default:  kind = TOKEN_ERROR;             break;
+        case '{': kind = TK_LBRACE;       break;
+        case '}': kind = TK_RBRACE;       break;
+        case '(': kind = TK_LPARENTHESIS; break;
+        case ')': kind = TK_RPARENTHESIS; break;
+        case ';': kind = TK_SEMICOLON;    break;
+        case '+': kind = TK_PLUS;         break;
+        case '-': kind = TK_MINUS;        break;
+        case '*': kind = TK_STAR;         break;
+        case '/': kind = TK_SLASH;        break;
+        case '%': kind = TK_PERCENT;      break;
+        default:  kind = TK_ERR;          break;
     }
 
     Token token = tokenize(kind, lexer->line, lexer->column, lexer->offset, 1);

@@ -3,30 +3,54 @@
 #include <ir/emitter.h>
 #include <stdio.h>
 
+static const char *opcode(IROpcodeKind opcode) {
+    switch (opcode) {
+        case IR_ADD:    return "add";
+        case IR_SUB:    return "sub";
+        case IR_MUL:    return "mul";
+        case IR_DIV:    return "sdiv";
+        case IR_MOD:    return "srem";
+        case IR_RETURN: return "ret";
+        default:        fatalf("error: opcode(): invalid IR opcode");
+    }
+}
+
 static const char *name(IRTypeKind type) {
     switch (type) {
-        case IR_TYPE_I32: return "i32";
-        default: fatalf("error: name(): invalid IR type");
+        case IR_I32: return "i32";
+        default:     fatalf("error: name(): invalid IR type");
     }
 }
 
 static void emit_value(FILE *out, IRValue value) {
     switch (value.kind) {
-        case IR_VALUE_CONSTANT:
-            fprintf(out, "%" PRId32, value.constant);
-            break;
-
-        default:
-            fatalf("error: emit_value(): invalid IR value");
+        case IR_CONST: fprintf(out, "%" PRId32, value.constant);  break;
+        case IR_TMP:   fprintf(out, "%%%zu", value.temporary);    break;
+        default:       fatalf("error: emit_value(): invalid IR value");
     }
 }
 
 static void emit_instruction(FILE *out, const IRInstruction *instruction) {
     switch (instruction->opcode) {
-        case IR_OPCODE_RETURN: {
-            IRValue expression = instruction->ret.expression;
-            fprintf(out, "    ret %s ", name(expression.type));
-            emit_value(out, expression);
+        case IR_ADD:
+        case IR_SUB:
+        case IR_MUL:
+        case IR_DIV:
+        case IR_MOD: {
+            fprintf(out, "    ");
+            emit_value(out, instruction->binary.destination);
+            fprintf(out, " = %s %s ", opcode(instruction->opcode), name(instruction->binary.destination.type));
+            emit_value(out, instruction->binary.left);
+            fprintf(out, ", ");
+            emit_value(out, instruction->binary.right);
+            fputc('\n', out);
+            break;
+        }
+        
+        case IR_RETURN: {
+            IRValue value = instruction->ret.value;
+            fprintf(out, "    %s %s ", opcode(instruction->opcode), name(value.type));
+            emit_value(out, value);
             fputc('\n', out);
             break;
         }

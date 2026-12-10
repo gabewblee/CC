@@ -6,15 +6,15 @@
 
 static Type type_int  = {.kind = TYPE_INT};
 
-static void analyze_function_declaration(Semantic *semantic, ASTNode *node);
-static Type *analyze_expression(Semantic *semantic, ASTNode *node);
-static void analyze_statement(Semantic *semantic, ASTNode *node);
+static void analyze_function(Semantic *semantic, Node *node);
+static Type *analyze_expression(Semantic *semantic, Node *node);
+static void analyze_statement(Semantic *semantic, Node *node);
 
 /**************************************************
  * Declarations
  **************************************************/
 
-static void analyze_function_declaration(Semantic *semantic, ASTNode *node) {
+static void analyze_function(Semantic *semantic, Node *node) {
     semantic->type = &type_int;
     analyze_statement(semantic, node->function.body);
     semantic->type = NULL;
@@ -24,12 +24,17 @@ static void analyze_function_declaration(Semantic *semantic, ASTNode *node) {
  * Expressions
  **************************************************/
 
-static Type *analyze_expression(Semantic *semantic, ASTNode *node) {
+static Type *analyze_expression(Semantic *semantic, Node *node) {
     (void)semantic;
     switch (node->kind) {
-        case AST_NODE_INTEGER:
+        case ND_INTEGER:
             if (node->integer.value > INT_MAX || node->integer.value < INT_MIN) fatalf("error: analyze_expression(): integer is out of range");
             node->type = &type_int;
+            return node->type;
+        case ND_BINARY:
+            Type *left = analyze_expression(semantic, node->binary.left), *right = analyze_expression(semantic, node->binary.right);
+            if (left->kind != right->kind) fatalf("error: analyze_expression(): incompatible expression types");
+            node->type = left;
             return node->type;
         default:
             fatalf("error: analyze_expression(): invalid expression node");
@@ -40,10 +45,10 @@ static Type *analyze_expression(Semantic *semantic, ASTNode *node) {
  * Statements
  **************************************************/
 
-static void analyze_statement(Semantic *semantic, ASTNode *node) {
+static void analyze_statement(Semantic *semantic, Node *node) {
     switch (node->kind) {
-        case AST_NODE_RETURN: {
-            Type *type = analyze_expression(semantic, node->ret.expression);
+        case ND_RETURN: {
+            Type *type = analyze_expression(semantic, node->ret.value);
             if (type->kind != semantic->type->kind) fatalf("error: analyze_statement(): incompatible return type");
             break;
         }
@@ -56,9 +61,9 @@ static void analyze_statement(Semantic *semantic, ASTNode *node) {
  * Public
  **************************************************/
 
-void semantic_analyze(Semantic *semantic, ASTNode *node) {
-    if (node->kind != AST_NODE_FUNCTION) fatalf("error: semantic_analyze(): expected function node");
-    analyze_function_declaration(semantic, node);
+void semantic_analyze(Semantic *semantic, Node *node) {
+    if (node->kind != ND_FUNCTION) fatalf("error: semantic_analyze(): expected function node");
+    analyze_function(semantic, node);
 }
 
 void semantic_init(Semantic *semantic, Arena *arena) {

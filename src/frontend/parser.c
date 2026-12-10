@@ -5,9 +5,12 @@
 #include <stdbool.h>
 #include <stdlib.h>
 
-static ASTNode *parse_function_declaration(Parser *parser);
-static ASTNode *parse_expression(Parser *parser);
-static ASTNode *parse_statement(Parser *parser);
+static Node *parse_function(Parser *parser);
+static Node *parse_primary(Parser *parser);
+static Node *parse_multiplicative(Parser *parser);
+static Node *parse_additive(Parser *parser);
+static Node *parse_expression(Parser *parser);
+static Node *parse_statement(Parser *parser);
 
 /**************************************************
  * Helpers
@@ -37,46 +40,79 @@ static Token expect(Parser *parser, TokenKind kind) {
  * Declarations
  **************************************************/
 
-static ASTNode *parse_function_declaration(Parser *parser) {
-    expect(parser, TOKEN_KEYWORD_INT);
-    Token name = expect(parser, TOKEN_IDENTIFIER);
-    expect(parser, TOKEN_LEFT_PARENTHESIS);
-    expect(parser, TOKEN_KEYWORD_VOID);
-    expect(parser, TOKEN_RIGHT_PARENTHESIS);
-    expect(parser, TOKEN_LEFT_BRACE);
-    ASTNode *body = parse_statement(parser);
-    expect(parser, TOKEN_RIGHT_BRACE);
-    return ast_build_function_declaration_node(parser->arena, name, body);
+static Node *parse_function(Parser *parser) {
+    expect(parser, TK_KW_INT);
+    Token name = expect(parser, TK_ID);
+    expect(parser, TK_LPARENTHESIS);
+    expect(parser, TK_KW_VOID);
+    expect(parser, TK_RPARENTHESIS);
+    expect(parser, TK_LBRACE);
+    Node *body = parse_statement(parser);
+    expect(parser, TK_RBRACE);
+    return ast_function(parser->arena, name, body);
 }
 
 /**************************************************
  * Expressions
  **************************************************/
 
-static ASTNode *parse_expression(Parser *parser) {
-    Token token = expect(parser, TOKEN_LITERAL_INTEGER);
-    long value = strtol(token.lexeme, NULL, 10);
-    return ast_build_integer_expression_node(parser->arena, value);
+static Node *parse_primary(Parser *parser) {
+    if (match(parser, TK_LPARENTHESIS)) {
+        Node *expression = parse_expression(parser);
+        expect(parser, TK_RPARENTHESIS);
+        return expression;
+    }
+
+    Token token = expect(parser, TK_LIT_INTEGER);
+    return ast_integer(parser->arena, strtol(token.lexeme, NULL, 10));
+}
+
+static Node *parse_multiplicative(Parser *parser) {
+    Node *left = parse_primary(parser);
+    while (parser->lookahead.kind == TK_STAR || parser->lookahead.kind == TK_SLASH || parser->lookahead.kind == TK_PERCENT) {
+        Token operator = parser->lookahead;
+        advance(parser);
+        Node *right = parse_primary(parser);
+        left = ast_binary(parser->arena, operator.kind, left, right);
+    }
+
+    return left;
+}
+
+static Node *parse_additive(Parser *parser) {
+    Node *left = parse_multiplicative(parser);
+    while (parser->lookahead.kind == TK_PLUS || parser->lookahead.kind == TK_MINUS) {
+        Token operator = parser->lookahead;
+        advance(parser);
+        Node *right = parse_multiplicative(parser);
+        left = ast_binary(parser->arena, operator.kind, left, right);
+    }
+
+    return left;
+}
+
+static Node *parse_expression(Parser *parser) {
+    return parse_additive(parser);
 }
 
 /**************************************************
  * Statements
  **************************************************/
 
-static ASTNode *parse_statement(Parser *parser) {
-    expect(parser, TOKEN_KEYWORD_RETURN);
-    ASTNode *expression = parse_expression(parser);
-    expect(parser, TOKEN_SEMICOLON);
-    return ast_build_return_statement_node(parser->arena, expression);
+static Node *parse_statement(Parser *parser) {
+    expect(parser, TK_KW_RETURN);
+    Node *expression = parse_expression(parser);
+    expect(parser, TK_SEMICOLON);
+    return ast_return(parser->arena, expression);
 }
 
 /**************************************************
  * Public
  **************************************************/
 
-ASTNode *parser_parse(Parser *parser) {
-    ASTNode *node = parse_function_declaration(parser);
-    expect(parser, TOKEN_EOF);
+Node *parser_parse(Parser *parser) {
+    Node *node = parse_function(parser);
+    expect(parser, TK_EOF);
     return node;
 }
 

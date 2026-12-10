@@ -1,25 +1,62 @@
+#include <arena.h>
 #include <error.h>
 #include <ir/lowering.h>
 
-static IRValue lower_expression(ASTNode *node) {
+typedef struct {
+    Arena *arena;
+    size_t next;
+} Lowering;
+
+static IRValue temporary(IRTypeKind type, Lowering *lowering) {
+    IRValue value = (IRValue){.kind = IR_TMP, .type = type, .temporary = lowering->next++};
+    return value;
+}
+
+static IROpcodeKind opcode(TokenKind kind) {
+    switch (kind) {
+        case TK_PLUS:    return IR_ADD;
+        case TK_MINUS:   return IR_SUB;
+        case TK_STAR:    return IR_MUL;
+        case TK_SLASH:   return IR_DIV;
+        case TK_PERCENT: return IR_MOD;
+        default:         fatalf("error: opcode(): invalid operator token kind");
+    }
+}
+
+static IRValue lower_expression(Node *node, IRBlock *block, Lowering *lowering) {
     switch (node->kind) {
-        case AST_NODE_INTEGER:
+        case ND_INTEGER:
             return (IRValue){
-                .type     = IR_TYPE_I32,
-                .kind     = IR_VALUE_CONSTANT,
+                .kind     = IR_CONST,
+                .type     = IR_I32,
                 .constant = (int32_t)node->integer.value,
             };
+        case ND_BINARY: {
+            IRValue left = lower_expression(node->binary.left, block, lowering);
+            IRValue right = lower_expression(node->binary.right, block, lowering);
+            IRValue destination = temporary(IR_I32, lowering);
+            IRInstruction *instruction = arena_alloc(lowering->arena, sizeof(IRInstruction));
+            *instruction = (IRInstruction){
+                .opcode             = opcode(node->binary.operator),
+                .binary.destination = destination,
+                .binary.left        = left,
+                .binary.right       = right,
+            };
+
+            ir_append(block, instruction);
+            return destination;
+        }
         default:
             fatalf("error: lower_expression(): invalid expression node");
     }
 }
-static void lower_statement(Arena *arena, ASTNode *node, IRBlock *block) {
+static void lower_statement(Node *node, IRBlock *block, Lowering *lowering) {
     switch (node->kind) {
-        case AST_NODE_RETURN: {
-            IRInstruction *instruction = arena_alloc(arena, sizeof(IRInstruction));
+        case ND_RETURN: {
+            IRInstruction *instruction = arena_alloc(lowering->arena, sizeof(IRInstruction));
             *instruction = (IRInstruction){
-                .opcode         = IR_OPCODE_RETURN,
-                .ret.expression = lower_expression(node->ret.expression),
+                .opcode    = IR_RETURN,
+                .ret.value = lower_expression(node->ret.value, block, lowering),
             };
 
             ir_append(block, instruction);
@@ -30,22 +67,22 @@ static void lower_statement(Arena *arena, ASTNode *node, IRBlock *block) {
     }
 }
 
-IRFunction *ir_lower(Arena *arena, ASTNode *node) {
-    if (node->kind != AST_NODE_FUNCTION) fatalf("error: ir_lower(): expected function node");
-    IRBlock *entry = arena_alloc(arena, sizeof(IRBlock));
-    *entry = (IRBlock){
-        .first = NULL,
-        .last  = NULL,
-    };
-
+IRFunction *ir_lower(Arena *arena, Node *node) {
+    if (node->kind != ND_FUNCTION) fatalf("error: ir_lower(): expected function node");
     IRFunction *function = arena_alloc(arena, sizeof(IRFunction));
     *function = (IRFunction){
         .name   = node->function.name.lexeme,
         .length = node->function.name.length,
-        .type   = IR_TYPE_I32,
-        .entry  = entry,
+        .type   = IR_I32,
+        .entry  = arena_alloc(arena, sizeof(IRBlock)),
     };
 
-    lower_statement(arena, node->function.body, entry);
+    *function->entry = (IRBlock){0};
+    Lowering lowering = {
+        .arena = arena,
+        .next  = 0,
+    };
+
+    lower_statement(node->function.body, function->entry, &lowering);
     return function;
 }

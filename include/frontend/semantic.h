@@ -18,7 +18,7 @@ typedef struct {
  * @semantic: The semantic analyzer to analyze with.
  * @node: The AST node to analyze.
  */
-void semantic_analyze(Semantic *semantic, ASTNode *node);
+void semantic_analyze(Semantic *semantic, Node *node);
 
 /**
  * semantic_init() - Initializes @semantic with @arena.

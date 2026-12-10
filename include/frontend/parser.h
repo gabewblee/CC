@@ -21,7 +21,7 @@ typedef struct {
  * @parser: The parser to parse with.
  * Returns: The parsed AST node.
  */
-ASTNode *parser_parse(Parser *parser);
+Node *parser_parse(Parser *parser);
 
 /**
  * parser_init() - Initializes @parser with @arena and @lexer.

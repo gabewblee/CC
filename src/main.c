@@ -39,7 +39,7 @@ int main(int argc, char **argv) {
 
     Parser parser;
     parser_init(&parser, &arena, &lexer);
-    ASTNode *ast = parser_parse(&parser);
+    Node *ast = parser_parse(&parser);
 
     Semantic semantic;
     semantic_init(&semantic, &arena);

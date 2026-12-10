@@ -4,29 +4,39 @@
 #include <stdint.h>
 
 typedef enum {
-    IR_TYPE_I32, /* "i32" */
+    IR_I32, /* "i32" */
 } IRTypeKind;
 
 typedef enum {
-    IR_VALUE_CONSTANT,
+    IR_CONST,
+    IR_TMP,
 } IRValueKind;
 
 /**
  * struct IRValue - Represents an IR value.
- * @type: The IR value type.
  * @kind: The IR value kind.
+ * @type: The IR value type.
  * @constant: The IR constant value.
  */
 typedef struct {
-    IRTypeKind  type;
     IRValueKind kind;
+    IRTypeKind  type;
     union {
         int32_t constant;
+        size_t  temporary;
     };
 } IRValue;
 
 typedef enum {
-    IR_OPCODE_RETURN, /* "ret" */
+    /* Expressions */
+    IR_ADD,    /* "add" */
+    IR_SUB,    /* "sub" */
+    IR_MUL,    /* "mul" */
+    IR_DIV,    /* "div" */
+    IR_MOD,    /* "mod" */
+
+    /* Statements */
+    IR_RETURN, /* "ret" */
 } IROpcodeKind;
 
 typedef struct IRInstruction IRInstruction;
@@ -35,14 +45,23 @@ typedef struct IRInstruction IRInstruction;
  * struct IRInstruction - Represents an IR instruction.
  * @opcode: The IR instruction opcode.
  * @next: The next IR instruction in the block.
+ * @binary: The binary instruction data.
  * @ret: The return instruction data.
  */
 struct IRInstruction {
     IROpcodeKind   opcode;
     IRInstruction *next;
     union {
+        /* Expressions */
         struct {
-            IRValue expression;
+            IRValue destination;
+            IRValue left;
+            IRValue right;
+        } binary;
+
+        /* Statements */
+        struct {
+            IRValue value;
         } ret;
     };
 };

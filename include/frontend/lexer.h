@@ -3,30 +3,31 @@
 #include <stddef.h>
 
 typedef enum {
-    TOKEN_EOF,               /* End of file */
-    TOKEN_ERROR,             /* Error       */
-    TOKEN_IDENTIFIER,        /* Identifier  */
+    TK_EOF,          /* End of file */
+    TK_ERR,          /* Error       */
+    TK_ID,           /* Identifier  */
 
     /* Keywords */
-    TOKEN_KEYWORD_INT,       /* "int"       */
-    TOKEN_KEYWORD_RETURN,    /* "return"    */
-    TOKEN_KEYWORD_VOID,      /* "void"      */
+    TK_KW_INT,       /* "int"       */
+    TK_KW_RETURN,    /* "return"    */
+    TK_KW_VOID,      /* "void"      */
 
     /* Literals */
-    TOKEN_LITERAL_INTEGER,   /* Integer     */
+    TK_LIT_INTEGER,  /* Integer     */
 
     /* Punctuation */
-    TOKEN_LEFT_BRACE,        /* "{"          */
-    TOKEN_RIGHT_BRACE,       /* "}"          */
-    TOKEN_LEFT_PARENTHESIS,  /* "("          */
-    TOKEN_RIGHT_PARENTHESIS, /* ")"          */
-    TOKEN_SEMICOLON,         /* ";"          */
+    TK_LBRACE,       /* "{"          */
+    TK_RBRACE,       /* "}"          */
+    TK_LPARENTHESIS, /* "("          */
+    TK_RPARENTHESIS, /* ")"          */
+    TK_SEMICOLON,    /* ";"          */
 
     /* Arithmetic */
-    TOKEN_PLUS,              /* "+"          */
-    TOKEN_MINUS,             /* "-"          */
-    TOKEN_STAR,              /* "*"          */
-    TOKEN_SLASH,             /* "/"          */
+    TK_PLUS,         /* "+"          */
+    TK_MINUS,        /* "-"          */
+    TK_STAR,         /* "*"          */
+    TK_SLASH,        /* "/"          */
+    TK_PERCENT,      /* "%"          */
 } TokenKind;
 
 /**

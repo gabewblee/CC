@@ -10,4 +10,4 @@
  * @node: The AST node to lower.
  * Returns: The lowered IR function.
  */
-IRFunction *ir_lower(Arena *arena, ASTNode *node);
+IRFunction *ir_lower(Arena *arena, Node *node);
