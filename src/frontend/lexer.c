@@ -1,3 +1,4 @@
+#include <assert.h>
 #include <ctype.h>
 #include <frontend/lexer.h>
 #include <stdbool.h>
@@ -71,6 +72,7 @@ static inline Token handle_id(Lexer *lexer) {
 }
 
 Token lexer_next(Lexer *lexer) {
+    assert(lexer);
     handle_blank(lexer);
     const char c = *lexer->offset;
     if (c == '\0')                             return tokenize(TK_EOF, lexer->line, lexer->column, lexer->offset, 1);
@@ -98,6 +100,8 @@ Token lexer_next(Lexer *lexer) {
 }
 
 void lexer_init(Lexer *lexer, const char *source) {
+    assert(lexer);
+    assert(source);
     lexer->line   = 1;
     lexer->column = 1;
     lexer->offset = source;
