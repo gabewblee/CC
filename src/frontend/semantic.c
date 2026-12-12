@@ -11,6 +11,7 @@ static Type type_int  = {.kind = TYPE_INT};
 static void analyze_function_declaration(Semantic *semantic, Node *node);
 static void analyze_variable_declaration(Semantic *semantic, Node *node);
 static Type *analyze_integer_expression(Semantic *semantic, Node *node);
+static Type *analyze_unary_expression(Semantic *semantic, Node *node);
 static Type *analyze_binary_expression(Semantic *semantic, Node *node);
 static Type *analyze_id_expression(Semantic *semantic, Node *node);
 static Type *analyze_expression(Semantic *semantic, Node *node);
@@ -59,6 +60,11 @@ static Type *analyze_integer_expression(Semantic *semantic, Node *node) {
     return node->type;
 }
 
+static Type *analyze_unary_expression(Semantic *semantic, Node *node) {
+    node->type = analyze_expression(semantic, node->unary.operand);
+    return node->type;
+}
+
 static Type *analyze_binary_expression(Semantic *semantic, Node *node) {
     Type *left = analyze_expression(semantic, node->binary.left), *right = analyze_expression(semantic, node->binary.right);
     if (left->kind != right->kind) fatalf("error: analyze_binary_expression(): %d and %d are incompatible types", (int)left->kind, (int)right->kind);
@@ -88,6 +94,7 @@ static Type *analyze_expression(Semantic *semantic, Node *node) {
     (void)semantic;
     switch (node->kind) {
         case ND_INTEGER: return analyze_integer_expression(semantic, node);
+        case ND_UNARY:   return analyze_unary_expression(semantic, node);
         case ND_BINARY:  return analyze_binary_expression(semantic, node);
         case ND_ID:      return analyze_id_expression(semantic, node);
         case ND_ASSIGN:  return analyze_assignment_expression(semantic, node);
@@ -121,9 +128,10 @@ static void analyze_expression_statement(Semantic *semantic, Node *node) {
 
 static void analyze_statement(Semantic *semantic, Node *node) {
     switch (node->kind) {
-        /* Block, integer, and binary may be analyzed as statements */
+        /* Block, integer, unary, and binary may be analyzed as statements */
         case ND_BLOCK:  analyze_block_statement(semantic, node);      break;
         case ND_INTEGER:
+        case ND_UNARY:
         case ND_BINARY:
         case ND_ID:
         case ND_ASSIGN: analyze_expression_statement(semantic, node); break;

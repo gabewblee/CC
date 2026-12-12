@@ -8,8 +8,11 @@
 
 static Node *parse_function_declaration(Parser *parser);
 static Node *parse_primary_expression(Parser *parser);
+static Node *parse_unary_expression(Parser *parser);
 static Node *parse_multiplicative_expression(Parser *parser);
 static Node *parse_additive_expression(Parser *parser);
+static Node *parse_relational_expression(Parser *parser);
+static Node *parse_equality_expression(Parser *parser);
 static Node *parse_expression(Parser *parser);
 static Node *parse_block_statement(Parser *parser);
 static Node *parse_return_statement(Parser *parser);
@@ -82,12 +85,23 @@ static Node *parse_primary_expression(Parser *parser) {
     return ast_build_integer_expression_node(parser->arena, strtol(token.lexeme, NULL, 10));
 }
 
+static Node *parse_unary_expression(Parser *parser) {
+    if (parser->lookahead.kind == TK_PLUS || parser->lookahead.kind == TK_MINUS || parser->lookahead.kind == TK_TILDE || parser->lookahead.kind == TK_BANG) {
+        Token operator = parser->lookahead;
+        advance(parser);
+        Node *operand = parse_unary_expression(parser);
+        return ast_build_unary_expression_node(parser->arena, operator.kind, operand);
+    }
+
+    return parse_primary_expression(parser);
+}
+
 static Node *parse_multiplicative_expression(Parser *parser) {
-    Node *left = parse_primary_expression(parser);
+    Node *left = parse_unary_expression(parser);
     while (parser->lookahead.kind == TK_STAR || parser->lookahead.kind == TK_SLASH || parser->lookahead.kind == TK_PERCENT) {
         Token operator = parser->lookahead;
         advance(parser);
-        Node *right = parse_primary_expression(parser);
+        Node *right = parse_unary_expression(parser);
         left = ast_build_binary_expression_node(parser->arena, operator.kind, left, right);
     }
 
@@ -106,8 +120,33 @@ static Node *parse_additive_expression(Parser *parser) {
     return left;
 }
 
-static Node *parse_assignment_expression(Parser *parser) {
+static Node *parse_relational_expression(Parser *parser) {
     Node *left = parse_additive_expression(parser);
+    while (parser->lookahead.kind == TK_LESS || parser->lookahead.kind == TK_LESSEQUAL || parser->lookahead.kind == TK_GREATER || parser->lookahead.kind == TK_GREATEREQUAL) {
+        Token operator = parser->lookahead;
+        advance(parser);
+        Node *right = parse_additive_expression(parser);
+        left = ast_build_binary_expression_node(parser->arena, operator.kind, left, right);
+    }
+
+    return left;
+}
+
+static Node *parse_equality_expression(Parser *parser) {
+    /* This would indicate that == and != bind more loosely than relational operators such as <, <=, >, >= */
+    Node *left = parse_relational_expression(parser);
+    while (parser->lookahead.kind == TK_EQUAL || parser->lookahead.kind == TK_NOTEQUAL) {
+        Token operator = parser->lookahead;
+        advance(parser);
+        Node *right = parse_relational_expression(parser);
+        left = ast_build_binary_expression_node(parser->arena, operator.kind, left, right);
+    }
+
+    return left;
+}
+
+static Node *parse_assignment_expression(Parser *parser) {
+    Node *left = parse_equality_expression(parser);
     if (match(parser, TK_ASSIGN)) {
         Node *right = parse_assignment_expression(parser);
         return ast_build_assignment_expression_node(parser->arena, left, right);

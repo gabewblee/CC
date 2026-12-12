@@ -31,6 +31,18 @@ typedef enum {
     TK_SLASH,        /* "/"          */
     TK_PERCENT,      /* "%"          */
 
+    /* Unary */
+    TK_TILDE,        /* "~"          */
+    TK_BANG,         /* "!"          */
+
+    /* Comparison */
+    TK_EQUAL,        /* "=="         */
+    TK_NOTEQUAL,     /* "!="         */
+    TK_LESS,         /* "<"          */
+    TK_LESSEQUAL,    /* "<="         */
+    TK_GREATER,      /* ">"          */
+    TK_GREATEREQUAL, /* ">="         */
+
     /* Count */
     TK_MAX,
 } TokenKind;

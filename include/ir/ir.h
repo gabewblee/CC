@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 typedef enum {
+    IR_I1,  /* "i1"  */
     IR_I32, /* "i32" */
     IR_PTR, /* "ptr" */
 } IRTypeKind;
@@ -41,6 +42,18 @@ typedef enum {
     IR_MUL,    /* "mul"    */
     IR_DIV,    /* "div"    */
     IR_MOD,    /* "mod"    */
+    IR_XOR,    /* "xor"    */
+
+    /* Comparisons */
+    IR_EQ,     /* "eq"     */
+    IR_NE,     /* "ne"     */
+    IR_LT,     /* "lt"     */
+    IR_LE,     /* "le"     */
+    IR_GT,     /* "gt"     */
+    IR_GE,     /* "ge"     */
+
+    /* Conversions */
+    IR_ZEXT,   /* "zext"   */
 
     /* Statements */
     IR_RETURN, /* "ret"    */
@@ -55,7 +68,8 @@ typedef struct IRInstruction IRInstruction;
  * @alloca: The alloca instruction data.
  * @load: The load instruction data.
  * @store: The store instruction data.
- * @binary: The binary instruction data.
+ * @binary: The binary or comparison instruction data.
+ * @cast: The conversion instruction data.
  * @ret: The return instruction data.
  */
 struct IRInstruction {
@@ -84,6 +98,12 @@ struct IRInstruction {
             IRValue left;
             IRValue right;
         } binary;
+
+        /* Conversions */
+        struct {
+            IRValue destination;
+            IRValue value;
+        } cast;
 
         /* Statements */
         struct {

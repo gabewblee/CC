@@ -3,6 +3,7 @@
 #include <error.h>
 #include <frontend/symbol.h>
 #include <ir/lowering.h>
+#include <stdbool.h>
 
 typedef struct Binding Binding;
 
@@ -35,11 +36,15 @@ static IRValue ir_build_alloca(IRBuilder *builder, IRTypeKind type);
 static IRValue ir_build_load(IRBuilder *builder, IRTypeKind type, IRValue address);
 static void ir_build_store(IRBuilder *builder, IRValue address, IRValue value);
 static IRValue ir_build_binary(IRBuilder *builder, IROpcodeKind kind, IRValue left, IRValue right);
+static IRValue ir_build_comparison(IRBuilder *builder, IROpcodeKind kind, IRValue left, IRValue right);
+static IRValue ir_build_zext(IRBuilder *builder, IRTypeKind type, IRValue value);
 static void ir_build_return(IRBuilder *builder, IRValue value);
 static IRValue ir_build_temporary(IRBuilder *builder, IRTypeKind type);
 static IRValue ir_build_constant(int32_t constant);
 static IROpcodeKind ir_opcode(TokenKind kind);
+static bool is_comparison(IROpcodeKind kind);
 static IRValue lower_integer_expression(Node *node, Lowering *lowering);
+static IRValue lower_unary_expression(Node *node, Lowering *lowering);
 static IRValue lower_binary_expression(Node *node, Lowering *lowering);
 static IRValue lower_id_expression(Node *node, Lowering *lowering);
 static IRValue lower_assignment_expression(Node *node, Lowering *lowering);
@@ -129,6 +134,33 @@ static IRValue ir_build_binary(IRBuilder *builder, IROpcodeKind kind, IRValue le
     return destination;
 }
 
+static IRValue ir_build_comparison(IRBuilder *builder, IROpcodeKind kind, IRValue left, IRValue right) {
+    IRValue destination = ir_build_temporary(builder, IR_I1);
+    IRInstruction *instruction = arena_alloc(builder->arena, sizeof(IRInstruction));
+    *instruction               = (IRInstruction){
+        .opcode             = kind,
+        .binary.destination = destination,
+        .binary.left        = left,
+        .binary.right       = right,
+    };
+
+    ir_append(builder->block, instruction);
+    return destination;
+}
+
+static IRValue ir_build_zext(IRBuilder *builder, IRTypeKind type, IRValue value) {
+    IRValue destination = ir_build_temporary(builder, type);
+    IRInstruction *instruction = arena_alloc(builder->arena, sizeof(IRInstruction));
+    *instruction               = (IRInstruction){
+        .opcode           = IR_ZEXT,
+        .cast.destination = destination,
+        .cast.value       = value,
+    };
+
+    ir_append(builder->block, instruction);
+    return destination;
+}
+
 static void ir_build_return(IRBuilder *builder, IRValue value) {
     IRInstruction *instruction = arena_alloc(builder->arena, sizeof(IRInstruction));
     *instruction               = (IRInstruction){
@@ -149,13 +181,23 @@ static IRValue ir_build_constant(int32_t constant) {
 
 static IROpcodeKind ir_opcode(TokenKind kind) {
     switch (kind) {
-        case TK_PLUS:    return IR_ADD;
-        case TK_MINUS:   return IR_SUB;
-        case TK_STAR:    return IR_MUL;
-        case TK_SLASH:   return IR_DIV;
-        case TK_PERCENT: return IR_MOD;
-        default:         fatalf("error: ir_opcode(): invalid operator token kind");
+        case TK_PLUS:         return IR_ADD;
+        case TK_MINUS:        return IR_SUB;
+        case TK_STAR:         return IR_MUL;
+        case TK_SLASH:        return IR_DIV;
+        case TK_PERCENT:      return IR_MOD;
+        case TK_EQUAL:        return IR_EQ;
+        case TK_NOTEQUAL:     return IR_NE;
+        case TK_LESS:         return IR_LT;
+        case TK_LESSEQUAL:    return IR_LE;
+        case TK_GREATER:      return IR_GT;
+        case TK_GREATEREQUAL: return IR_GE;
+        default:              fatalf("error: ir_opcode(): invalid operator token kind");
     }
+}
+
+static bool is_comparison(IROpcodeKind kind) {
+    return kind >= IR_EQ && kind <= IR_GE;
 }
 
 /**************************************************
@@ -180,9 +222,22 @@ static IRValue lower_integer_expression(Node *node, Lowering *lowering) {
     return ir_build_constant((int32_t)node->integer.value);
 }
 
+static IRValue lower_unary_expression(Node *node, Lowering *lowering) {
+    IRValue operand = lower_expression(node->unary.operand, lowering);
+    switch (node->unary.operator) {
+        case TK_PLUS:  return operand;
+        case TK_MINUS: return ir_build_binary(&lowering->builder, IR_SUB, ir_build_constant(0), operand); /* sub i32, 0, x */
+        case TK_TILDE: return ir_build_binary(&lowering->builder, IR_XOR, operand, ir_build_constant(-1)); /* xor i32, x, -1*/
+        case TK_BANG:  return ir_build_zext(&lowering->builder, IR_I32, ir_build_comparison(&lowering->builder, IR_EQ, operand, ir_build_constant(0)));
+        default:       fatalf("error: lower_unary_expression(): invalid operator token kind");
+    }
+}
+
 static IRValue lower_binary_expression(Node *node, Lowering *lowering) {
     IRValue left = lower_expression(node->binary.left, lowering), right = lower_expression(node->binary.right, lowering);
-    return ir_build_binary(&lowering->builder, ir_opcode(node->binary.operator), left, right);
+    IROpcodeKind kind = ir_opcode(node->binary.operator);
+    if (is_comparison(kind)) return ir_build_zext(&lowering->builder, IR_I32, ir_build_comparison(&lowering->builder, kind, left, right));
+    return ir_build_binary(&lowering->builder, kind, left, right);
 }
 
 static IRValue lower_id_expression(Node *node, Lowering *lowering) {
@@ -210,6 +265,7 @@ static IRValue lower_address(Node *node, Lowering *lowering) {
 static IRValue lower_expression(Node *node, Lowering *lowering) {
     switch (node->kind) {
         case ND_INTEGER: return lower_integer_expression(node, lowering);
+        case ND_UNARY:   return lower_unary_expression(node, lowering);
         case ND_BINARY:  return lower_binary_expression(node, lowering);
         case ND_ID:      return lower_id_expression(node, lowering);
         case ND_ASSIGN:  return lower_assignment_expression(node, lowering);
@@ -244,6 +300,7 @@ static void lower_statement(Node *node, Lowering *lowering) {
     switch (node->kind) {
         case ND_BLOCK:  lower_block_statement(node, lowering);      break;
         case ND_INTEGER:
+        case ND_UNARY:
         case ND_BINARY:
         case ND_ID:
         case ND_ASSIGN: lower_expression_statement(node, lowering); break;

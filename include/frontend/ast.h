@@ -12,6 +12,7 @@ typedef enum {
 
     /* Expressions */
     ND_INTEGER,
+    ND_UNARY,
     ND_BINARY,
     ND_ID,
     ND_ASSIGN,
@@ -33,6 +34,7 @@ typedef struct Node Node;
  * @next: The next AST node.
  * @function: The function declaration AST node data.
  * @integer: The integer expression AST node data.
+ * @unary: The unary expression AST node data.
  * @binary: The binary expression AST node data.
  * @block: The block statement AST node data.
  * @ret: The return statement AST node data.
@@ -58,6 +60,11 @@ struct Node {
         struct {
             long value;
         } integer;
+
+        struct {
+            TokenKind operator;
+            Node     *operand;
+        } unary;
 
         struct {
             TokenKind operator;
@@ -120,6 +127,15 @@ Node *ast_build_variable_declaration_node(Arena *arena, Token name, Node *initia
  * Returns: The integer expression AST node.
  */
 Node *ast_build_integer_expression_node(Arena *arena, long value);
+
+/**
+ * ast_build_unary_expression_node() - Builds a unary expression AST node.
+ * @arena: The arena to allocate memory from.
+ * @operator: The operator.
+ * @operand: The operand.
+ * Returns: The unary expression AST node.
+ */
+Node *ast_build_unary_expression_node(Arena *arena, TokenKind operator, Node *operand);
 
 /**
  * ast_build_binary_expression_node() - Builds a binary expression AST node.

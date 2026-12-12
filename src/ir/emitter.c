@@ -3,7 +3,7 @@
 #include <ir/emitter.h>
 #include <stdio.h>
 
-static const char *opcode(IROpcodeKind opcode) {
+static const char *emit_opcode(IROpcodeKind opcode) {
     switch (opcode) {
         case IR_ALLOCA: return "alloca";
         case IR_LOAD:   return "load";
@@ -13,16 +13,25 @@ static const char *opcode(IROpcodeKind opcode) {
         case IR_MUL:    return "mul";
         case IR_DIV:    return "sdiv";
         case IR_MOD:    return "srem";
+        case IR_XOR:    return "xor";
+        case IR_EQ:     return "icmp eq";
+        case IR_NE:     return "icmp ne";
+        case IR_LT:     return "icmp slt";
+        case IR_LE:     return "icmp sle";
+        case IR_GT:     return "icmp sgt";
+        case IR_GE:     return "icmp sge";
+        case IR_ZEXT:   return "zext";
         case IR_RETURN: return "ret";
-        default:        fatalf("error: opcode(): invalid IR opcode");
+        default:        fatalf("error: emit_opcode(): invalid IR opcode");
     }
 }
 
-static const char *typing(IRTypeKind type) {
+static const char *emit_type(IRTypeKind type) {
     switch (type) {
+        case IR_I1:  return "i1";
         case IR_I32: return "i32";
         case IR_PTR: return "ptr";
-        default:     fatalf("error: typing(): invalid IR type");
+        default:     fatalf("error: emit_type(): invalid IR type");
     }
 }
 
@@ -39,23 +48,23 @@ static void emit_instruction(FILE *out, const IRInstruction *instruction) {
         case IR_ALLOCA: {
             fprintf(out, "    ");
             emit_value(out, instruction->alloca.destination);
-            fprintf(out, " = %s %s\n", opcode(instruction->opcode), typing(instruction->alloca.type));
+            fprintf(out, " = %s %s\n", emit_opcode(instruction->opcode), emit_type(instruction->alloca.type));
             break;
         }
         
         case IR_LOAD: {
             fprintf(out, "    ");
             emit_value(out, instruction->load.destination);
-            fprintf(out, " = %s %s, %s ", opcode(instruction->opcode), typing(instruction->load.destination.type), typing(instruction->load.address.type));
+            fprintf(out, " = %s %s, %s ", emit_opcode(instruction->opcode), emit_type(instruction->load.destination.type), emit_type(instruction->load.address.type));
             emit_value(out, instruction->load.address);
             fputc('\n', out);
             break;
         }
         
         case IR_STORE: {
-            fprintf(out, "    %s %s ", opcode(instruction->opcode), typing(instruction->store.value.type));
+            fprintf(out, "    %s %s ", emit_opcode(instruction->opcode), emit_type(instruction->store.value.type));
             emit_value(out, instruction->store.value);
-            fprintf(out, ", %s ", typing(instruction->store.address.type));
+            fprintf(out, ", %s ", emit_type(instruction->store.address.type));
             emit_value(out, instruction->store.address);
             fputc('\n', out);
             break;
@@ -65,20 +74,46 @@ static void emit_instruction(FILE *out, const IRInstruction *instruction) {
         case IR_SUB:
         case IR_MUL:
         case IR_DIV:
-        case IR_MOD: {
+        case IR_MOD:
+        case IR_XOR: {
             fprintf(out, "    ");
             emit_value(out, instruction->binary.destination);
-            fprintf(out, " = %s %s ", opcode(instruction->opcode), typing(instruction->binary.destination.type));
+            fprintf(out, " = %s %s ", emit_opcode(instruction->opcode), emit_type(instruction->binary.destination.type));
             emit_value(out, instruction->binary.left);
             fprintf(out, ", ");
             emit_value(out, instruction->binary.right);
             fputc('\n', out);
             break;
         }
+
+        case IR_EQ:
+        case IR_NE:
+        case IR_LT:
+        case IR_LE:
+        case IR_GT:
+        case IR_GE: {
+            fprintf(out, "    ");
+            emit_value(out, instruction->binary.destination);
+            fprintf(out, " = %s %s ", emit_opcode(instruction->opcode), emit_type(instruction->binary.left.type));
+            emit_value(out, instruction->binary.left);
+            fprintf(out, ", ");
+            emit_value(out, instruction->binary.right);
+            fputc('\n', out);
+            break;
+        }
+
+        case IR_ZEXT: {
+            fprintf(out, "    ");
+            emit_value(out, instruction->cast.destination);
+            fprintf(out, " = %s %s ", emit_opcode(instruction->opcode), emit_type(instruction->cast.value.type));
+            emit_value(out, instruction->cast.value);
+            fprintf(out, " to %s\n", emit_type(instruction->cast.destination.type));
+            break;
+        }
         
         case IR_RETURN: {
             IRValue value = instruction->ret.value;
-            fprintf(out, "    %s %s ", opcode(instruction->opcode), typing(value.type));
+            fprintf(out, "    %s %s ", emit_opcode(instruction->opcode), emit_type(value.type));
             emit_value(out, value);
             fputc('\n', out);
             break;
@@ -90,7 +125,7 @@ static void emit_instruction(FILE *out, const IRInstruction *instruction) {
 }
 
 void ir_emit(FILE *out, const IRFunction *function) {
-    fprintf(out, "define %s @", typing(function->type));
+    fprintf(out, "define %s @", emit_type(function->type));
     fwrite(function->name, 1, function->length, out);
     fprintf(out, "() {\nentry:\n");
     for (const IRInstruction *instruction = function->entry->first; instruction; instruction = instruction->next) emit_instruction(out, instruction);

@@ -75,6 +75,18 @@ static inline Token handle_id(Lexer *lexer) {
     return token;
 }
 
+static inline Token handle_operator(Lexer *lexer, char next, TokenKind matched, TokenKind unmatched) {
+    Token token = tokenize(unmatched, lexer->line, lexer->column, lexer->offset, 1);
+    advance(lexer);
+    if (*lexer->offset == next) {
+        advance(lexer);
+        token.kind   = matched;
+        token.length = 2;
+    }
+
+    return token;
+}
+
 /**************************************************
  * Public
  **************************************************/
@@ -86,6 +98,10 @@ Token lexer_next(Lexer *lexer) {
     if (c == '\0')                             return tokenize(TK_EOF, lexer->line, lexer->column, lexer->offset, 1);
     if (isdigit((unsigned char)c))             return handle_digits(lexer);
     if (isalpha((unsigned char)c) || c == '_') return handle_id(lexer);
+    if (c == '=')                              return handle_operator(lexer, '=', TK_EQUAL, TK_ASSIGN);
+    if (c == '!')                              return handle_operator(lexer, '=', TK_NOTEQUAL, TK_BANG);
+    if (c == '<')                              return handle_operator(lexer, '=', TK_LESSEQUAL, TK_LESS);
+    if (c == '>')                              return handle_operator(lexer, '=', TK_GREATEREQUAL, TK_GREATER);
 
     TokenKind kind;
     switch (c) {
@@ -94,12 +110,12 @@ Token lexer_next(Lexer *lexer) {
         case '(': kind = TK_LPARENTHESIS; break;
         case ')': kind = TK_RPARENTHESIS; break;
         case ';': kind = TK_SEMICOLON;    break;
-        case '=': kind = TK_ASSIGN;       break;
         case '+': kind = TK_PLUS;         break;
         case '-': kind = TK_MINUS;        break;
         case '*': kind = TK_STAR;         break;
         case '/': kind = TK_SLASH;        break;
         case '%': kind = TK_PERCENT;      break;
+        case '~': kind = TK_TILDE;        break;
         default:  kind = TK_ERR;          break;
     }
 

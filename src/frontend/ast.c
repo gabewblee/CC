@@ -46,6 +46,16 @@ Node *ast_build_integer_expression_node(Arena *arena, long value) {
     return node;
 }
 
+Node *ast_build_unary_expression_node(Arena *arena, TokenKind operator, Node *operand) {
+    assert(arena);
+    assert(operator < TK_MAX);
+    assert(operand);
+    Node *node           = ast_build_node(arena, ND_UNARY);
+    node->unary.operator = operator;
+    node->unary.operand  = operand;
+    return node;
+}
+
 Node *ast_build_binary_expression_node(Arena *arena, TokenKind operator, Node *left, Node *right) {
     assert(arena);
     assert(operator < TK_MAX);
