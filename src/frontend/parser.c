@@ -50,7 +50,16 @@ static Node *parse_function_declaration(Parser *parser) {
     expect(parser, TK_KW_VOID);
     expect(parser, TK_RPARENTHESIS);
     Node *body = parse_block_statement(parser);
-    return ast_build_function_node(parser->arena, name, body);
+    return ast_build_function_declaration_node(parser->arena, name, body);
+}
+
+static Node *parse_variable_declaration(Parser *parser) {
+    expect(parser, TK_KW_INT);
+    Token name = expect(parser, TK_ID);
+    Node *initializer = NULL;
+    if (match(parser, TK_ASSIGN)) initializer = parse_expression(parser);
+    expect(parser, TK_SEMICOLON);
+    return ast_build_variable_declaration_node(parser->arena, name, initializer);
 }
 
 /**************************************************
@@ -64,8 +73,13 @@ static Node *parse_primary_expression(Parser *parser) {
         return expression;
     }
 
+    if (parser->lookahead.kind == TK_ID) {
+        Token name = expect(parser, TK_ID);
+        return ast_build_id_expression_node(parser->arena, name);
+    }
+
     Token token = expect(parser, TK_LIT_INTEGER);
-    return ast_build_integer_node(parser->arena, strtol(token.lexeme, NULL, 10));
+    return ast_build_integer_expression_node(parser->arena, strtol(token.lexeme, NULL, 10));
 }
 
 static Node *parse_multiplicative_expression(Parser *parser) {
@@ -74,7 +88,7 @@ static Node *parse_multiplicative_expression(Parser *parser) {
         Token operator = parser->lookahead;
         advance(parser);
         Node *right = parse_primary_expression(parser);
-        left = ast_build_binary_node(parser->arena, operator.kind, left, right);
+        left = ast_build_binary_expression_node(parser->arena, operator.kind, left, right);
     }
 
     return left;
@@ -86,7 +100,7 @@ static Node *parse_additive_expression(Parser *parser) {
         Token operator = parser->lookahead;
         advance(parser);
         Node *right = parse_multiplicative_expression(parser);
-        left = ast_build_binary_node(parser->arena, operator.kind, left, right);
+        left = ast_build_binary_expression_node(parser->arena, operator.kind, left, right);
     }
 
     return left;
@@ -102,10 +116,11 @@ static Node *parse_expression(Parser *parser) {
 
 static Node *parse_block_statement(Parser *parser) {
     expect(parser, TK_LBRACE);
-    Node *block = ast_build_block_node(parser->arena);
+    Node *block = ast_build_block_statement_node(parser->arena);
     while (parser->lookahead.kind != TK_RBRACE) {
         if (parser->lookahead.kind == TK_EOF) fatalf("%zu:%zu: error: parse_block_statement(): unexpected token kind EOF", parser->lookahead.line, parser->lookahead.column);
-        ast_append(block, parse_statement(parser));
+        if (parser->lookahead.kind == TK_KW_INT) ast_append(block, parse_variable_declaration(parser));
+        else ast_append(block, parse_statement(parser));
     }
 
     expect(parser, TK_RBRACE);
@@ -116,7 +131,7 @@ static Node *parse_return_statement(Parser *parser) {
     expect(parser, TK_KW_RETURN);
     Node *value = parse_expression(parser);
     expect(parser, TK_SEMICOLON);
-    return ast_build_return_node(parser->arena, value);
+    return ast_build_return_statement_node(parser->arena, value);
 }
 
 static Node *parse_expression_statement(Parser *parser) {

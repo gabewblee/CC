@@ -3,6 +3,7 @@
 #include <stddef.h>
 
 typedef enum {
+    /* Miscellaneous */
     TK_EOF,          /* End of file */
     TK_ERR,          /* Error       */
     TK_ID,           /* Identifier  */
@@ -21,6 +22,7 @@ typedef enum {
     TK_LPARENTHESIS, /* "("          */
     TK_RPARENTHESIS, /* ")"          */
     TK_SEMICOLON,    /* ";"          */
+    TK_ASSIGN,       /* "="          */
 
     /* Arithmetic */
     TK_PLUS,         /* "+"          */
@@ -34,12 +36,12 @@ typedef enum {
 } TokenKind;
 
 /**
- * struct Token - Represents a source token.
- * @kind: The token kind.
- * @line: The token source line number.
- * @column: The token source column number.
- * @lexeme: The token lexeme.
- * @length: The token lexeme length.
+ * struct Token - Represents a token.
+ * @kind: The token kind. One of TK_*.
+ * @line: The token source line number. One-based.
+ * @column: The token source column number. One-based.
+ * @lexeme: The token text.
+ * @length: The token text length.
  */
 typedef struct {
     TokenKind   kind;
@@ -51,9 +53,9 @@ typedef struct {
 
 /**
  * struct Lexer - Represents a lexer.
- * @line: The current source line number.
- * @column: The current source column number.
- * @offset: The current source offset.
+ * @line: The current source line number. One-based.
+ * @column: The current source column number. One-based.
+ * @offset: The current source offset. Zero-based.
  */
 typedef struct {
     size_t      line;
@@ -62,7 +64,7 @@ typedef struct {
 } Lexer;
 
 /**
- * lexer_next() - Reads the next token from @lexer.
+ * lexer_next() - Reads the next token starting at offset @lexer->offset.
  * @lexer: The lexer to read from.
  * Returns: The next token from @lexer.
  */

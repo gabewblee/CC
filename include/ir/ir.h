@@ -5,6 +5,7 @@
 
 typedef enum {
     IR_I32, /* "i32" */
+    IR_PTR, /* "ptr" */
 } IRTypeKind;
 
 typedef enum {
@@ -28,15 +29,20 @@ typedef struct {
 } IRValue;
 
 typedef enum {
+    /* Memory */
+    IR_ALLOCA, /* "alloca" */
+    IR_LOAD,   /* "load"   */
+    IR_STORE,  /* "store"  */
+
     /* Expressions */
-    IR_ADD,    /* "add" */
-    IR_SUB,    /* "sub" */
-    IR_MUL,    /* "mul" */
-    IR_DIV,    /* "div" */
-    IR_MOD,    /* "mod" */
+    IR_ADD,    /* "add"    */
+    IR_SUB,    /* "sub"    */
+    IR_MUL,    /* "mul"    */
+    IR_DIV,    /* "div"    */
+    IR_MOD,    /* "mod"    */
 
     /* Statements */
-    IR_RETURN, /* "ret" */
+    IR_RETURN, /* "ret"    */
 } IROpcodeKind;
 
 typedef struct IRInstruction IRInstruction;
@@ -45,6 +51,9 @@ typedef struct IRInstruction IRInstruction;
  * struct IRInstruction - Represents an IR instruction.
  * @opcode: The IR instruction opcode.
  * @next: The next IR instruction in the block.
+ * @alloca: The alloca instruction data.
+ * @load: The load instruction data.
+ * @store: The store instruction data.
  * @binary: The binary instruction data.
  * @ret: The return instruction data.
  */
@@ -52,6 +61,22 @@ struct IRInstruction {
     IROpcodeKind   opcode;
     IRInstruction *next;
     union {
+        /* Memory */
+        struct {
+            IRTypeKind type;
+            IRValue    destination;
+        } alloca;
+        
+        struct {
+            IRValue destination;
+            IRValue address;
+        } load;
+        
+        struct {
+            IRValue value;
+            IRValue address;
+        } store;
+
         /* Expressions */
         struct {
             IRValue destination;
@@ -68,8 +93,8 @@ struct IRInstruction {
 
 /**
  * struct IRBlock - Represents an IR block.
- * @first: The first block IR instruction.
- * @last: The last block IR instruction.
+ * @first: The first IR instruction. NULL if empty.
+ * @last: The last IR instruction. NULL if empty.
  */
 typedef struct {
     IRInstruction *first;
@@ -84,15 +109,15 @@ typedef struct {
  * @entry: The function entry block.
  */
 typedef struct {
+    IRTypeKind  type;
     const char *name;
     size_t      length;
-    IRTypeKind  type;
     IRBlock    *entry;
 } IRFunction;
 
 /**
  * struct IRModule - Represents an IR module.
- * @function: The module function.
+ * @function: The module function. NULL if empty.
  */
 typedef struct {
     IRFunction *function;

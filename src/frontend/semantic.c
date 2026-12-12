@@ -8,6 +8,10 @@
 static Type type_int  = {.kind = TYPE_INT};
 
 static void analyze_function_declaration(Semantic *semantic, Node *node);
+static void analyze_variable_declaration(Semantic *semantic, Node *node);
+static Type *analyze_integer_expression(Semantic *semantic, Node *node);
+static Type *analyze_binary_expression(Semantic *semantic, Node *node);
+static Type *analyze_id_expression(Semantic *semantic, Node *node);
 static Type *analyze_expression(Semantic *semantic, Node *node);
 static void analyze_block_statement(Semantic *semantic, Node *node);
 static void analyze_return_statement(Semantic *semantic, Node *node);
@@ -19,9 +23,20 @@ static void analyze_statement(Semantic *semantic, Node *node);
  **************************************************/
 
 static void analyze_function_declaration(Semantic *semantic, Node *node) {
-    semantic->type = &type_int;
+    semantic->function.type = &type_int;
     analyze_statement(semantic, node->function.body);
-    semantic->type = NULL;
+    semantic->function.type = NULL;
+}
+
+static void analyze_variable_declaration(Semantic *semantic, Node *node) {
+    node->type = &type_int;
+    Symbol *symbol = symbol_table_put(&semantic->symbols, node->type, node->variable.name);
+    if (!symbol) fatalf("error: analyze_variable_declaration(): %.*s redeclared", (int)node->variable.name.length, node->variable.name.lexeme);
+    node->variable.symbol = symbol;
+    if (node->variable.initializer) {
+        Type *type = analyze_expression(semantic, node->variable.initializer);
+        if (type->kind != node->type->kind) fatalf("error: analyze_variable_declaration(): %d and %d are incompatible types", (int)type->kind, (int)node->type->kind);
+    }
 }
 
 /**************************************************
@@ -42,11 +57,21 @@ static Type *analyze_binary_expression(Semantic *semantic, Node *node) {
     return node->type;
 }
 
+static Type *analyze_id_expression(Semantic *semantic, Node *node) {
+    (void)semantic;
+    Symbol *symbol = symbol_table_get(&semantic->symbols, node->id.name);
+    if (!symbol) fatalf("error: analyze_id_expression(): %.*s is not declared", (int)node->id.name.length, node->id.name.lexeme);
+    node->id.symbol = symbol;
+    node->type      = symbol->type;
+    return node->type;
+}
+
 static Type *analyze_expression(Semantic *semantic, Node *node) {
     (void)semantic;
     switch (node->kind) {
         case ND_INTEGER: return analyze_integer_expression(semantic, node);
         case ND_BINARY:  return analyze_binary_expression(semantic, node);
+        case ND_ID:      return analyze_id_expression(semantic, node);
         default:         fatalf("error: analyze_expression(): unexpected expression node kind %d", (int)node->kind);
     }
 }
@@ -56,12 +81,19 @@ static Type *analyze_expression(Semantic *semantic, Node *node) {
  **************************************************/
 
 static void analyze_block_statement(Semantic *semantic, Node *node) {
-    for (Node *statement = node->block.first; statement; statement = statement->next) analyze_statement(semantic, statement);
+    symbol_table_enter_scope(&semantic->symbols);
+    for (Node *statement = node->block.first; statement; statement = statement->next) {
+        switch (statement->kind) {
+            case ND_VARIABLE: analyze_variable_declaration(semantic, statement); break;
+            default:          analyze_statement(semantic, statement);            break;
+        }
+    }
+    symbol_table_exit_scope(&semantic->symbols);
 }
 
 static void analyze_return_statement(Semantic *semantic, Node *node) {
     Type *type = analyze_expression(semantic, node->ret.value);
-    if (type->kind != semantic->type->kind) fatalf("error: analyze_return_statement(): %d and %d are incompatible types", (int)type->kind, (int)semantic->type->kind);
+    if (type->kind != semantic->function.type->kind) fatalf("error: analyze_return_statement(): %d and %d are incompatible types", (int)type->kind, (int)semantic->function.type->kind);
 }
 
 static void analyze_expression_statement(Semantic *semantic, Node *node) {
@@ -73,7 +105,8 @@ static void analyze_statement(Semantic *semantic, Node *node) {
         /* Block, integer, and binary may be analyzed as statements */
         case ND_BLOCK:  analyze_block_statement(semantic, node);      break;
         case ND_INTEGER:
-        case ND_BINARY: analyze_expression_statement(semantic, node); break;
+        case ND_BINARY:
+        case ND_ID:     analyze_expression_statement(semantic, node); break;
         case ND_RETURN: analyze_return_statement(semantic, node);     break;
         default:        fatalf("error: analyze_statement(): unexpected statement node kind %d", (int)node->kind);
     }
@@ -93,6 +126,6 @@ void semantic_analyze(Semantic *semantic, Node *node) {
 void semantic_init(Semantic *semantic, Arena *arena) {
     assert(semantic);
     assert(arena);
-    semantic->arena = arena;
-    semantic->type  = NULL;
+    semantic->function.type = NULL;
+    symbol_table_init(&semantic->symbols, arena);
 }

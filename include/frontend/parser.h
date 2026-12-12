@@ -8,7 +8,7 @@
  * struct Parser - Represents a parser.
  * @arena: The arena to allocate memory from.
  * @lexer: The lexer to tokenize with.
- * @lookahead: The lookahead token.
+ * @lookahead: The current token.
  */
 typedef struct {
     Arena *arena;
@@ -17,9 +17,9 @@ typedef struct {
 } Parser;
 
 /**
- * parser_parse() - Parses the source code from @parser.
+ * parser_parse() - Parses the source code into an AST.
  * @parser: The parser to parse with.
- * Returns: The parsed AST node.
+ * Returns: The parsed AST.
  */
 Node *parser_parse(Parser *parser);
 

@@ -7,7 +7,7 @@ typedef enum {
 
 /**
  * struct Type - Represents a type.
- * @kind: The type kind.
+ * @kind: The type kind. One of TYPE_*.
  */
 typedef struct {
     TypeKind kind;
