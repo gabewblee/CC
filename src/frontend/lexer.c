@@ -13,6 +13,10 @@ struct {
     {TK_KW_VOID,   "void"  },
 };
 
+/**************************************************
+ * Helpers
+ **************************************************/
+
 static inline Token tokenize(TokenKind kind, size_t line, size_t column, const char *lexeme, size_t length) {
     return (Token){
         .kind   = kind,
@@ -71,6 +75,10 @@ static inline Token handle_id(Lexer *lexer) {
     return token;
 }
 
+/**************************************************
+ * Public
+ **************************************************/
+
 Token lexer_next(Lexer *lexer) {
     assert(lexer);
     handle_blank(lexer);
@@ -86,6 +94,7 @@ Token lexer_next(Lexer *lexer) {
         case '(': kind = TK_LPARENTHESIS; break;
         case ')': kind = TK_RPARENTHESIS; break;
         case ';': kind = TK_SEMICOLON;    break;
+        case '=': kind = TK_ASSIGN;       break;
         case '+': kind = TK_PLUS;         break;
         case '-': kind = TK_MINUS;        break;
         case '*': kind = TK_STAR;         break;

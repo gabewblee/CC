@@ -1,16 +1,25 @@
 #pragma once
 
 #include <arena.h>
+#include <frontend/symbol.h>
 #include <frontend/type.h>
 
 /**
- * struct Semantic - Represents a semantic analyzer.
- * @arena: The arena to allocate memory from.
+ * struct FunctionContext - Represents a function context.
  * @type: The function return type.
  */
 typedef struct {
-    Arena *arena;
-    Type  *type;
+    Type *type;
+} FunctionContext;
+
+/**
+ * struct Semantic - Represents a semantic analyzer.
+ * @function: The current function context.
+ * @symbols: The current symbol table.
+ */
+typedef struct {
+    FunctionContext function;
+    SymbolTable     symbols;
 } Semantic;
 
 /**
