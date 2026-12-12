@@ -4,6 +4,7 @@
 #include <frontend/semantic.h>
 #include <frontend/type.h>
 #include <limits.h>
+#include <stdbool.h>
 
 static Type type_int  = {.kind = TYPE_INT};
 
@@ -17,6 +18,14 @@ static void analyze_block_statement(Semantic *semantic, Node *node);
 static void analyze_return_statement(Semantic *semantic, Node *node);
 static void analyze_expression_statement(Semantic *semantic, Node *node);
 static void analyze_statement(Semantic *semantic, Node *node);
+
+/**************************************************
+ * Helpers
+ **************************************************/
+
+static bool is_modifiable_lvalue(Node *node) {
+    return node->kind == ND_ID;
+}
 
 /**************************************************
  * Declarations
@@ -66,12 +75,22 @@ static Type *analyze_id_expression(Semantic *semantic, Node *node) {
     return node->type;
 }
 
+static Type *analyze_assignment_expression(Semantic *semantic, Node *node) {
+    Node *left = node->assign.left, *right = node->assign.right;
+    if (!is_modifiable_lvalue(left)) fatalf("error: analyze_assignment_expression(): %.*s is not a modifiable lvalue", (int)left->id.name.length, left->id.name.lexeme);
+    Type *ltype = analyze_expression(semantic, left), *rtype = analyze_expression(semantic, right);
+    if (ltype->kind != rtype->kind) fatalf("error: analyze_assignment_expression(): %d and %d are incompatible types", (int)ltype->kind, (int)rtype->kind);
+    node->type = ltype;
+    return node->type;
+}
+
 static Type *analyze_expression(Semantic *semantic, Node *node) {
     (void)semantic;
     switch (node->kind) {
         case ND_INTEGER: return analyze_integer_expression(semantic, node);
         case ND_BINARY:  return analyze_binary_expression(semantic, node);
         case ND_ID:      return analyze_id_expression(semantic, node);
+        case ND_ASSIGN:  return analyze_assignment_expression(semantic, node);
         default:         fatalf("error: analyze_expression(): unexpected expression node kind %d", (int)node->kind);
     }
 }
@@ -106,7 +125,8 @@ static void analyze_statement(Semantic *semantic, Node *node) {
         case ND_BLOCK:  analyze_block_statement(semantic, node);      break;
         case ND_INTEGER:
         case ND_BINARY:
-        case ND_ID:     analyze_expression_statement(semantic, node); break;
+        case ND_ID:
+        case ND_ASSIGN: analyze_expression_statement(semantic, node); break;
         case ND_RETURN: analyze_return_statement(semantic, node);     break;
         default:        fatalf("error: analyze_statement(): unexpected statement node kind %d", (int)node->kind);
     }

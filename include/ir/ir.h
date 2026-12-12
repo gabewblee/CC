@@ -15,13 +15,14 @@ typedef enum {
 
 /**
  * struct IRValue - Represents an IR value.
- * @kind: The IR value kind.
  * @type: The IR value type.
+ * @kind: The IR value kind.
  * @constant: The IR constant value.
+ * @temporary: The IR temporary value.
  */
 typedef struct {
-    IRValueKind kind;
     IRTypeKind  type;
+    IRValueKind kind;
     union {
         int32_t constant;
         size_t  temporary;
@@ -103,9 +104,9 @@ typedef struct {
 
 /**
  * struct IRFunction - Represents an IR function.
+ * @type: The function return type.
  * @name: The function name.
  * @length: The function name length.
- * @type: The function return type.
  * @entry: The function entry block.
  */
 typedef struct {
