@@ -66,6 +66,15 @@ Node *ast_build_id_expression_node(Arena *arena, Token name) {
     return node;
 }
 
+Node *ast_build_assignment_expression_node(Arena *arena, Node *left, Node *right) {
+    assert(arena);
+    assert(left);
+    assert(right);
+    Node *node         = ast_build_node(arena, ND_ASSIGN);
+    node->assign.left  = left;
+    node->assign.right = right;
+    return node;
+}
 /**************************************************
  * Statements
  **************************************************/

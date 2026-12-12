@@ -106,8 +106,18 @@ static Node *parse_additive_expression(Parser *parser) {
     return left;
 }
 
+static Node *parse_assignment_expression(Parser *parser) {
+    Node *left = parse_additive_expression(parser);
+    if (match(parser, TK_ASSIGN)) {
+        Node *right = parse_assignment_expression(parser);
+        return ast_build_assignment_expression_node(parser->arena, left, right);
+    }
+    
+    return left;
+}
+
 static Node *parse_expression(Parser *parser) {
-    return parse_additive_expression(parser);
+    return parse_assignment_expression(parser);
 }
 
 /**************************************************

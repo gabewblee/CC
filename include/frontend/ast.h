@@ -14,6 +14,7 @@ typedef enum {
     ND_INTEGER,
     ND_BINARY,
     ND_ID,
+    ND_ASSIGN,
 
     /* Statements */
     ND_BLOCK,
@@ -68,6 +69,11 @@ struct Node {
             Token   name;
             Symbol *symbol;
         } id;
+
+        struct {
+            Node *left;
+            Node *right;
+        } assign;
 
         /* Statements */
         struct {
@@ -132,6 +138,15 @@ Node *ast_build_binary_expression_node(Arena *arena, TokenKind operator, Node *l
  * Returns: The identifier expression AST node.
  */
 Node *ast_build_id_expression_node(Arena *arena, Token name);
+
+/**
+ * ast_build_assignment_expression_node() - Builds an assignment expression AST node.
+ * @arena: The arena to allocate memory from.
+ * @left: The left operand.
+ * @right: The right operand.
+ * Returns: The assignment expression AST node.
+ */
+Node *ast_build_assignment_expression_node(Arena *arena, Node *left, Node *right);
 
 /**************************************************
  * Statements
