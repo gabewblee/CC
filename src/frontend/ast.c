@@ -110,3 +110,14 @@ Node *ast_build_return_statement_node(Arena *arena, Node *value) {
     node->ret.value = value;
     return node;
 }
+
+Node *ast_build_if_statement_node(Arena *arena, Node *condition, Node *then, Node *otherwise) {
+    assert(arena);
+    assert(condition);
+    assert(then);
+    Node *node                  = ast_build_node(arena, ND_IF);
+    node->conditional.condition = condition;
+    node->conditional.then      = then;
+    node->conditional.otherwise = otherwise;
+    return node;
+}

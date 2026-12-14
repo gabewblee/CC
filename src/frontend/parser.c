@@ -6,16 +6,23 @@
 #include <stdbool.h>
 #include <stdlib.h>
 
+static void advance(Parser *parser);
+static bool match(Parser *parser, TokenKind kind);
+static Token expect(Parser *parser, TokenKind kind);
 static Node *parse_function_declaration(Parser *parser);
+static Node *parse_variable_declaration(Parser *parser);
 static Node *parse_primary_expression(Parser *parser);
 static Node *parse_unary_expression(Parser *parser);
 static Node *parse_multiplicative_expression(Parser *parser);
 static Node *parse_additive_expression(Parser *parser);
 static Node *parse_relational_expression(Parser *parser);
 static Node *parse_equality_expression(Parser *parser);
+static Node *parse_assignment_expression(Parser *parser);
 static Node *parse_expression(Parser *parser);
 static Node *parse_block_statement(Parser *parser);
 static Node *parse_return_statement(Parser *parser);
+static Node *parse_if_statement(Parser *parser);
+static Node *parse_expression_statement(Parser *parser);
 static Node *parse_statement(Parser *parser);
 
 /**************************************************
@@ -181,6 +188,17 @@ static Node *parse_return_statement(Parser *parser) {
     return ast_build_return_statement_node(parser->arena, value);
 }
 
+static Node *parse_if_statement(Parser *parser) {
+    expect(parser, TK_KW_IF);
+    expect(parser, TK_LPARENTHESIS);
+    Node *condition = parse_expression(parser);
+    expect(parser, TK_RPARENTHESIS);
+    Node *then = parse_statement(parser);
+    Node *otherwise = NULL;
+    if (match(parser, TK_KW_ELSE)) otherwise = parse_statement(parser);
+    return ast_build_if_statement_node(parser->arena, condition, then, otherwise);
+}
+
 static Node *parse_expression_statement(Parser *parser) {
     Node *expression = parse_expression(parser);
     expect(parser, TK_SEMICOLON);
@@ -191,6 +209,7 @@ static Node *parse_statement(Parser *parser) {
     switch (parser->lookahead.kind) {
         case TK_LBRACE:    return parse_block_statement(parser);
         case TK_KW_RETURN: return parse_return_statement(parser);
+        case TK_KW_IF:     return parse_if_statement(parser);
         default:           return parse_expression_statement(parser);
     }
 }

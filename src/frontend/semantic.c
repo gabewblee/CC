@@ -8,15 +8,18 @@
 
 static Type type_int  = {.kind = TYPE_INT};
 
+static bool is_modifiable_lvalue(Node *node);
 static void analyze_function_declaration(Semantic *semantic, Node *node);
 static void analyze_variable_declaration(Semantic *semantic, Node *node);
 static Type *analyze_integer_expression(Semantic *semantic, Node *node);
 static Type *analyze_unary_expression(Semantic *semantic, Node *node);
 static Type *analyze_binary_expression(Semantic *semantic, Node *node);
 static Type *analyze_id_expression(Semantic *semantic, Node *node);
+static Type *analyze_assignment_expression(Semantic *semantic, Node *node);
 static Type *analyze_expression(Semantic *semantic, Node *node);
 static void analyze_block_statement(Semantic *semantic, Node *node);
 static void analyze_return_statement(Semantic *semantic, Node *node);
+static void analyze_if_statement(Semantic *semantic, Node *node);
 static void analyze_expression_statement(Semantic *semantic, Node *node);
 static void analyze_statement(Semantic *semantic, Node *node);
 
@@ -132,6 +135,14 @@ static void analyze_return_statement(Semantic *semantic, Node *node) {
     if (type->kind != semantic->function.type->kind) fatalf("error: analyze_return_statement(): %d and %d are incompatible types", (int)type->kind, (int)semantic->function.type->kind);
 }
 
+static void analyze_if_statement(Semantic *semantic, Node *node) {
+    assert(node->kind == ND_IF);
+    Type *condition = analyze_expression(semantic, node->conditional.condition);
+    if (condition->kind != TYPE_INT) fatalf("error: analyze_if_statement(): if condition must be scalar type");
+    analyze_statement(semantic, node->conditional.then);
+    if (node->conditional.otherwise) analyze_statement(semantic, node->conditional.otherwise);
+}
+
 static void analyze_expression_statement(Semantic *semantic, Node *node) {
     analyze_expression(semantic, node);
 }
@@ -139,13 +150,14 @@ static void analyze_expression_statement(Semantic *semantic, Node *node) {
 static void analyze_statement(Semantic *semantic, Node *node) {
     switch (node->kind) {
         case ND_BLOCK:  analyze_block_statement(semantic, node);      break;
+        case ND_RETURN: analyze_return_statement(semantic, node);     break;
+        case ND_IF:     analyze_if_statement(semantic, node);         break;
         /* Expression statements */
         case ND_INTEGER:
         case ND_UNARY:
         case ND_BINARY:
         case ND_ID:
         case ND_ASSIGN: analyze_expression_statement(semantic, node); break;
-        case ND_RETURN: analyze_return_statement(semantic, node);     break;
         default:        fatalf("error: analyze_statement(): unexpected statement node kind %d", (int)node->kind);
     }
 }

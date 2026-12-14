@@ -20,6 +20,8 @@ static const char *emit_opcode(IROpcodeKind opcode) {
         case IR_LE:     return "icmp sle";
         case IR_GT:     return "icmp sgt";
         case IR_GE:     return "icmp sge";
+        case IR_BR:
+        case IR_CONDBR: return "br";
         case IR_ZEXT:   return "zext";
         case IR_RETURN: return "ret";
         default:        fatalf("error: emit_opcode(): invalid IR opcode");
@@ -43,7 +45,12 @@ static void emit_value(FILE *out, IRValue value) {
     }
 }
 
-static void emit_instruction(FILE *out, const IRInstruction *instruction) {
+static void emit_block(FILE *out, const IRBlock *block, const IRBlock *entry) {
+    if (block == entry) fprintf(out, "entry");
+    else fprintf(out, "b%zu", block->id);
+}
+
+static void emit_instruction(FILE *out, const IRInstruction *instruction, const IRBlock *entry) {
     switch (instruction->opcode) {
         case IR_ALLOCA: {
             fprintf(out, "    ");
@@ -102,6 +109,24 @@ static void emit_instruction(FILE *out, const IRInstruction *instruction) {
             break;
         }
 
+        case IR_BR: {
+            fprintf(out, "    %s label %%", emit_opcode(instruction->opcode));
+            emit_block(out, instruction->br.target, entry);
+            fputc('\n', out);
+            break;
+        }
+
+        case IR_CONDBR: {
+            fprintf(out, "    %s %s ", emit_opcode(instruction->opcode), emit_type(instruction->condbr.condition.type));
+            emit_value(out, instruction->condbr.condition);
+            fprintf(out, ", label %%");
+            emit_block(out, instruction->condbr.then, entry);
+            fprintf(out, ", label %%");
+            emit_block(out, instruction->condbr.otherwise, entry);
+            fputc('\n', out);
+            break;
+        }
+
         case IR_ZEXT: {
             fprintf(out, "    ");
             emit_value(out, instruction->cast.destination);
@@ -110,7 +135,7 @@ static void emit_instruction(FILE *out, const IRInstruction *instruction) {
             fprintf(out, " to %s\n", emit_type(instruction->cast.destination.type));
             break;
         }
-        
+
         case IR_RETURN: {
             IRValue value = instruction->ret.value;
             fprintf(out, "    %s %s ", emit_opcode(instruction->opcode), emit_type(value.type));
@@ -127,7 +152,14 @@ static void emit_instruction(FILE *out, const IRInstruction *instruction) {
 void ir_emit(FILE *out, const IRFunction *function) {
     fprintf(out, "define %s @", emit_type(function->type));
     fwrite(function->name, 1, function->length, out);
-    fprintf(out, "() {\nentry:\n");
-    for (const IRInstruction *instruction = function->entry->first; instruction; instruction = instruction->next) emit_instruction(out, instruction);
+    fprintf(out, "() {\n");
+    for (const IRBlock *block = function->entry; block; block = block->next) {
+        if (block != function->entry) fputc('\n', out);
+        emit_block(out, block, function->entry);
+        fprintf(out, ":\n");
+        if (!block->first && block != function->entry) fprintf(out, "    unreachable\n");
+        for (const IRInstruction *instruction = block->first; instruction; instruction = instruction->next) emit_instruction(out, instruction, function->entry);
+    }
+
     fprintf(out, "}\n");
 }

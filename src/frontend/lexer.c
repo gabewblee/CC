@@ -11,6 +11,8 @@ struct {
     {TK_KW_INT,    "int"   },
     {TK_KW_RETURN, "return"},
     {TK_KW_VOID,   "void"  },
+    {TK_KW_IF,     "if"    },
+    {TK_KW_ELSE,   "else"  },
 };
 
 /**************************************************

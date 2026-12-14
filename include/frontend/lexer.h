@@ -12,6 +12,8 @@ typedef enum {
     TK_KW_INT,       /* "int"       */
     TK_KW_RETURN,    /* "return"    */
     TK_KW_VOID,      /* "void"      */
+    TK_KW_IF,        /* "if"        */
+    TK_KW_ELSE,      /* "else"      */
 
     /* Literals */
     TK_LIT_INTEGER,  /* Integer     */

@@ -52,6 +52,10 @@ typedef enum {
     IR_GT,     /* "gt"     */
     IR_GE,     /* "ge"     */
 
+    /* Branches */
+    IR_BR,     /* "br"     */
+    IR_CONDBR, /* "br"     */
+
     /* Conversions */
     IR_ZEXT,   /* "zext"   */
 
@@ -60,6 +64,7 @@ typedef enum {
 } IROpcodeKind;
 
 typedef struct IRInstruction IRInstruction;
+typedef struct IRBlock IRBlock;
 
 /**
  * struct IRInstruction - Represents an IR instruction.
@@ -71,6 +76,8 @@ typedef struct IRInstruction IRInstruction;
  * @binary: The binary or comparison instruction data.
  * @cast: The conversion instruction data.
  * @ret: The return instruction data.
+ * @br: The branch instruction data.
+ * @condbr: The conditional branch instruction data.
  */
 struct IRInstruction {
     IROpcodeKind   opcode;
@@ -109,18 +116,32 @@ struct IRInstruction {
         struct {
             IRValue value;
         } ret;
+
+        struct {
+            IRBlock *target;
+        } br;
+
+        struct {
+            IRValue  condition;
+            IRBlock *then;
+            IRBlock *otherwise;
+        } condbr;
     };
 };
 
 /**
  * struct IRBlock - Represents an IR block.
+ * @id: The block id.
  * @first: The first IR instruction. NULL if empty.
  * @last: The last IR instruction. NULL if empty.
+ * @next: The next IR block. NULL if last.
  */
-typedef struct {
+struct IRBlock {
+    size_t         id;
     IRInstruction *first;
     IRInstruction *last;
-} IRBlock;
+    IRBlock       *next;
+};
 
 /**
  * struct IRFunction - Represents an IR function.

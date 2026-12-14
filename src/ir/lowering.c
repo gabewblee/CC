@@ -37,12 +37,17 @@ static IRValue ir_build_load(IRBuilder *builder, IRTypeKind type, IRValue addres
 static void ir_build_store(IRBuilder *builder, IRValue address, IRValue value);
 static IRValue ir_build_binary(IRBuilder *builder, IROpcodeKind kind, IRValue left, IRValue right);
 static IRValue ir_build_comparison(IRBuilder *builder, IROpcodeKind kind, IRValue left, IRValue right);
+static void ir_build_br(IRBuilder *builder, IRBlock *target);
+static void ir_build_condbr(IRBuilder *builder, IRValue condition, IRBlock *then, IRBlock *otherwise);
 static IRValue ir_build_zext(IRBuilder *builder, IRTypeKind type, IRValue value);
 static void ir_build_return(IRBuilder *builder, IRValue value);
 static IRValue ir_build_temporary(IRBuilder *builder, IRTypeKind type);
 static IRValue ir_build_constant(int32_t constant);
+static IRBlock *ir_build_block(IRBuilder *builder, IRBlock *after);
 static IROpcodeKind ir_opcode(TokenKind kind);
-static bool is_comparison(IROpcodeKind kind);
+static bool ir_is_comparison(IROpcodeKind kind);
+static bool ir_is_terminated(IRBlock *block);
+static void lower_variable_declaration(Node *node, Lowering *lowering);
 static IRValue lower_integer_expression(Node *node, Lowering *lowering);
 static IRValue lower_unary_expression(Node *node, Lowering *lowering);
 static IRValue lower_binary_expression(Node *node, Lowering *lowering);
@@ -50,9 +55,9 @@ static IRValue lower_id_expression(Node *node, Lowering *lowering);
 static IRValue lower_assignment_expression(Node *node, Lowering *lowering);
 static IRValue lower_address(Node *node, Lowering *lowering);
 static IRValue lower_expression(Node *node, Lowering *lowering);
-static void lower_variable_declaration(Node *node, Lowering *lowering);
 static void lower_block_statement(Node *node, Lowering *lowering);
 static void lower_return_statement(Node *node, Lowering *lowering);
+static void lower_if_statement(Node *node, Lowering *lowering);
 static void lower_expression_statement(Node *node, Lowering *lowering);
 static void lower_statement(Node *node, Lowering *lowering);
 
@@ -165,10 +170,10 @@ static IRValue ir_build_binary(IRBuilder *builder, IROpcodeKind kind, IRValue le
 
 static IRValue ir_build_comparison(IRBuilder *builder, IROpcodeKind kind, IRValue left, IRValue right) {
     /*
-     * %c = icmp eq i32 10, 20
+     * %condition = icmp eq i32 10, 20
      *
-     * opcode: icmp
-     * destination: %c
+     * kind: icmp
+     * destination: %condition
      * left: 10
      * right: 20
      */
@@ -185,13 +190,48 @@ static IRValue ir_build_comparison(IRBuilder *builder, IROpcodeKind kind, IRValu
     return destination;
 }
 
+static void ir_build_br(IRBuilder *builder, IRBlock *target) {
+    /*
+     * br label %branch
+     *
+     * target: %branch
+     */
+    IRInstruction *instruction = arena_alloc(builder->arena, sizeof(IRInstruction));
+    *instruction               = (IRInstruction){
+        .opcode    = IR_BR,
+        .br.target = target,
+    };
+
+    ir_append(builder->block, instruction);
+}
+
+static void ir_build_condbr(IRBuilder *builder, IRValue condition, IRBlock *then, IRBlock *otherwise) {
+    /*
+     * br i1 %condition, label %then, label %otherwise
+     *
+     * condition: %condition
+     * then: %then
+     * otherwise: %otherwise
+     */
+    assert(condition.type == IR_I1);
+    IRInstruction *instruction = arena_alloc(builder->arena, sizeof(IRInstruction));
+    *instruction               = (IRInstruction){
+        .opcode           = IR_CONDBR,
+        .condbr.condition = condition,
+        .condbr.then      = then,
+        .condbr.otherwise = otherwise,
+    };
+
+    ir_append(builder->block, instruction);
+}
+
 static IRValue ir_build_zext(IRBuilder *builder, IRTypeKind type, IRValue value) {
     /*
-     * %z = zext i1 %c to i32
+     * %destination = zext i1 %value to i32
      *
      * opcode: zext
-     * destination: %z
-     * value: %c
+     * destination: %destination
+     * value: %value
      */
     assert(value.type < type);
     IRValue destination = ir_build_temporary(builder, type);
@@ -223,11 +263,19 @@ static void ir_build_return(IRBuilder *builder, IRValue value) {
 }
 
 static IRValue ir_build_temporary(IRBuilder *builder, IRTypeKind type) {
-    return (IRValue){.kind = IR_TMP, .type = type, .temporary = builder->next++};
+    return (IRValue){.type = type, .kind = IR_TMP, .temporary = builder->next++};
 }
 
 static IRValue ir_build_constant(int32_t constant) {
-    return (IRValue){.kind = IR_CONST, .type = IR_I32, .constant = constant};
+    return (IRValue){.type = IR_I32, .kind = IR_CONST, .constant = constant};
+}
+
+static IRBlock *ir_build_block(IRBuilder *builder, IRBlock *after) {
+    assert(after);
+    IRBlock *block = arena_alloc(builder->arena, sizeof(IRBlock));
+    *block         = (IRBlock){.id = builder->next++, .next = after->next};
+    after->next    = block;
+    return block;
 }
 
 static IROpcodeKind ir_opcode(TokenKind kind) {
@@ -247,8 +295,18 @@ static IROpcodeKind ir_opcode(TokenKind kind) {
     }
 }
 
-static bool is_comparison(IROpcodeKind kind) {
+static bool ir_is_comparison(IROpcodeKind kind) {
     return kind >= IR_EQ && kind <= IR_GE;
+}
+
+static bool ir_is_terminated(IRBlock *block) {
+    if (!block->last) return false;
+    switch (block->last->opcode) {
+        case IR_BR:
+        case IR_CONDBR:
+        case IR_RETURN: return true;
+        default:        return false;
+    }
 }
 
 /**************************************************
@@ -274,8 +332,8 @@ static IRValue lower_unary_expression(Node *node, Lowering *lowering) {
     IRValue operand = lower_expression(node->unary.operand, lowering);
     switch (node->unary.operator) {
         case TK_PLUS:  return operand;
-        case TK_MINUS: return ir_build_binary(&lowering->builder, IR_SUB, ir_build_constant(0), operand); /* sub i32, 0, x */
-        case TK_TILDE: return ir_build_binary(&lowering->builder, IR_XOR, operand, ir_build_constant(-1)); /* xor i32, x, -1*/
+        case TK_MINUS: return ir_build_binary(&lowering->builder, IR_SUB, ir_build_constant(0), operand);
+        case TK_TILDE: return ir_build_binary(&lowering->builder, IR_XOR, operand, ir_build_constant(-1));
         case TK_BANG:  return ir_build_zext(&lowering->builder, IR_I32, ir_build_comparison(&lowering->builder, IR_EQ, operand, ir_build_constant(0)));
         default:       fatalf("error: lower_unary_expression(): invalid operator token kind");
     }
@@ -284,7 +342,7 @@ static IRValue lower_unary_expression(Node *node, Lowering *lowering) {
 static IRValue lower_binary_expression(Node *node, Lowering *lowering) {
     IRValue left = lower_expression(node->binary.left, lowering), right = lower_expression(node->binary.right, lowering);
     IROpcodeKind kind = ir_opcode(node->binary.operator);
-    if (is_comparison(kind)) return ir_build_zext(&lowering->builder, IR_I32, ir_build_comparison(&lowering->builder, kind, left, right));
+    if (ir_is_comparison(kind)) return ir_build_zext(&lowering->builder, IR_I32, ir_build_comparison(&lowering->builder, kind, left, right));
     return ir_build_binary(&lowering->builder, kind, left, right);
 }
 
@@ -327,7 +385,7 @@ static IRValue lower_expression(Node *node, Lowering *lowering) {
 
 static void lower_block_statement(Node *node, Lowering *lowering) {
     for (Node *statement = node->block.first; statement; statement = statement->next) {
-        if (lowering->builder.block->last && lowering->builder.block->last->opcode == IR_RETURN) break;
+        if (ir_is_terminated(lowering->builder.block)) break;
         switch (statement->kind) {
             case ND_VARIABLE: lower_variable_declaration(statement, lowering); break;
             default:          lower_statement(statement, lowering);            break;
@@ -340,6 +398,28 @@ static void lower_return_statement(Node *node, Lowering *lowering) {
     ir_build_return(&lowering->builder, value);
 }
 
+static void lower_if_statement(Node *node, Lowering *lowering) {
+    IRValue condition = lower_expression(node->conditional.condition, lowering);
+    condition         = ir_build_comparison(&lowering->builder, IR_NE, condition, ir_build_constant(0));
+
+    IRBlock *then = ir_build_block(&lowering->builder, lowering->builder.block);
+    IRBlock *otherwise = ir_build_block(&lowering->builder, then);
+    IRBlock *merge = node->conditional.otherwise ? ir_build_block(&lowering->builder, otherwise) : otherwise;
+    ir_build_condbr(&lowering->builder, condition, then, otherwise);
+
+    lowering->builder.block = then;
+    lower_statement(node->conditional.then, lowering);
+    if (!ir_is_terminated(lowering->builder.block)) ir_build_br(&lowering->builder, merge);
+    
+    if (node->conditional.otherwise) {
+        lowering->builder.block = otherwise;
+        lower_statement(node->conditional.otherwise, lowering);
+        if (!ir_is_terminated(lowering->builder.block)) ir_build_br(&lowering->builder, merge);
+    }
+
+    lowering->builder.block = merge;
+}
+
 static void lower_expression_statement(Node *node, Lowering *lowering) {
     lower_expression(node, lowering);
 }
@@ -347,12 +427,13 @@ static void lower_expression_statement(Node *node, Lowering *lowering) {
 static void lower_statement(Node *node, Lowering *lowering) {
     switch (node->kind) {
         case ND_BLOCK:  lower_block_statement(node, lowering);      break;
+        case ND_RETURN: lower_return_statement(node, lowering);     break;
+        case ND_IF:     lower_if_statement(node, lowering);         break;
         case ND_INTEGER:
         case ND_UNARY:
         case ND_BINARY:
         case ND_ID:
         case ND_ASSIGN: lower_expression_statement(node, lowering); break;
-        case ND_RETURN: lower_return_statement(node, lowering);     break;
         default:        fatalf("error: lower_statement(): invalid statement node");
     }
 }
@@ -367,7 +448,7 @@ IRFunction *ir_lower(Arena *arena, Node *node) {
     assert(node->kind == ND_FUNCTION);
     IRFunction *function = arena_alloc(arena, sizeof(IRFunction));
     *function            = (IRFunction){
-        .type   = IR_I32, /* TODO: get type from function node */
+        .type   = IR_I32,
         .name   = node->function.name.lexeme,
         .length = node->function.name.length,
         .entry  = arena_alloc(arena, sizeof(IRBlock)),

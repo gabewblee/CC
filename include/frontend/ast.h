@@ -20,6 +20,7 @@ typedef enum {
     /* Statements */
     ND_BLOCK,
     ND_RETURN,
+    ND_IF,
     
     /* Count */
     ND_MAX,
@@ -38,6 +39,7 @@ typedef struct Node Node;
  * @binary: The binary expression AST node data.
  * @block: The block statement AST node data.
  * @ret: The return statement AST node data.
+ * @conditional: The conditional statement AST node data.
  */
 struct Node {
     Type    *type;
@@ -91,6 +93,12 @@ struct Node {
         struct {
             Node *value;
         } ret;
+
+        struct {
+            Node *condition;
+            Node *then;
+            Node *otherwise;
+        } conditional;
     };
 };
 
@@ -189,3 +197,13 @@ Node *ast_build_block_statement_node(Arena *arena);
  * Returns: The return statement AST node.
  */
 Node *ast_build_return_statement_node(Arena *arena, Node *value);
+
+/**
+ * ast_build_if_statement_node() - Builds an if statement AST node.
+ * @arena: The arena to allocate memory from.
+ * @condition: The condition.
+ * @then: The then statement.
+ * @otherwise: The otherwise statement.
+ * Returns: The if statement AST node.
+ */
+Node *ast_build_if_statement_node(Arena *arena, Node *condition, Node *then, Node *otherwise);
